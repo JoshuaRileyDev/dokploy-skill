@@ -31,12 +31,27 @@ log_warn() {
     echo -e "${YELLOW}[WARN]${NC} $1" >&2
 }
 
+validate_api_url() {
+    case "${DOKPLOY_API_URL}" in
+        https://*)
+            ;;
+        http://*)
+            log_warn "DOKPLOY_API_URL uses plain HTTP; the API key will travel without TLS protection."
+            ;;
+        *)
+            log_warn "DOKPLOY_API_URL does not look like an http(s) URL: ${DOKPLOY_API_URL}"
+            ;;
+    esac
+}
+
 # API request helper
 api_request() {
     local method="$1"
     local endpoint="$2"
     local data="$3"
     local url="${DOKPLOY_API_URL}/api${endpoint}"
+
+    validate_api_url
 
     # Silent mode - don't log when DOKPLOY_SILENT is set
     if [ -z "$DOKPLOY_SILENT" ]; then
