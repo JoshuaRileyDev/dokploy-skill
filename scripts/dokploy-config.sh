@@ -7,6 +7,7 @@ CONFIG_FILE="$HOME/.dokployrc"
 log_info() { echo -e "\033[0;34m[INFO]\033[0m $1"; }
 log_success() { echo -e "\033[0;32m[SUCCESS]\033[0m $1"; }
 log_error() { echo -e "\033[0;31m[ERROR]\033[0m $1" >&2; }
+shell_quote() { printf '%q' "$1"; }
 
 case "$1" in
     set)
@@ -28,24 +29,31 @@ case "$1" in
             esac
         done
 
-        # Save to config file
+        # Save the config as shell-escaped exports with restricted permissions.
         mkdir -p "$(dirname "$CONFIG_FILE")"
-        cat > "$CONFIG_FILE" << EOF
-export DOKPLOY_API_URL="${DOKPLOY_API_URL}"
-export DOKPLOY_API_KEY="${DOKPLOY_API_KEY}"
-EOF
+        umask 077
+        {
+            printf 'export DOKPLOY_API_URL=%s\n' "$(shell_quote "${DOKPLOY_API_URL}")"
+            printf 'export DOKPLOY_API_KEY=%s\n' "$(shell_quote "${DOKPLOY_API_KEY}")"
+        } > "$CONFIG_FILE"
+        chmod 600 "$CONFIG_FILE"
         log_success "Config saved to $CONFIG_FILE"
-        log_info "Run: source $CONFIG_FILE to load"
+        log_info "Review the file, then load it explicitly if desired: source $CONFIG_FILE"
         ;;
     show)
         echo "Dokploy Configuration:"
         echo "  API URL: ${DOKPLOY_API_URL:-not set}"
-        echo "  API Key: ${DOKPLOY_API_KEY:+***set***} ${DOKPLOY_API_KEY:-not set}"
+        if [ -n "${DOKPLOY_API_KEY:-}" ]; then
+            echo "  API Key: ***set***"
+        else
+            echo "  API Key: not set"
+        fi
 
         if [ -f "$CONFIG_FILE" ]; then
             echo ""
             echo "Config file: $CONFIG_FILE"
-            echo "To load: source $CONFIG_FILE"
+            echo "Permissions: $(stat -f '%Sp' "$CONFIG_FILE" 2>/dev/null || stat -c '%A' "$CONFIG_FILE" 2>/dev/null || echo 'unknown')"
+            echo "To load after review: source $CONFIG_FILE"
         fi
         ;;
     *)
